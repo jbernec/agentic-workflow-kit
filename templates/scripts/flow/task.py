@@ -68,10 +68,10 @@ def touched(since: str) -> list[str]:
 def task_tests(rec: dict, cfg: dict) -> dict[str, str]:
     """{`file::test`: its source} for every test new or changed since the task opened."""
     out: dict[str, str] = {}
-    for path in touched(rec["started_at"]):
+    for path in touched(rules.started(rec)):
         if not (ROOT / path).is_file() or not rules.is_test(path, cfg) or not path.endswith(rules.TEST_FILES):
             continue
-        before = git("show", f"{rec['started_at']}:{path}", check=False)
+        before = git("show", f"{rules.started(rec)}:{path}", check=False)
         old = rules.test_bodies(before, path) if before else {}
         out |= {i: b for i, b in rules.test_bodies((ROOT / path).read_text(), path).items() if old.get(i) != b}
     return out
@@ -153,6 +153,21 @@ def seal_and_commit(rec: dict, paths: list[str], message: str) -> None:
         raise
 
 
+def old_code(commit_id: str, old: Path, cfg: dict) -> Path:
+    """The code as it was at a commit, with today's tests: plain files, not a worktree, never a second checkout."""
+    old.mkdir()
+    tar = subprocess.run(["git", "archive", commit_id], cwd=ROOT, capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x", "-C", str(old)], input=tar, check=True)
+    for f in touched(commit_id):
+        if rules.is_test(f, cfg) and (ROOT / f).is_file():
+            (old / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / f, old / f)
+    for nm in [ROOT / "node_modules", *ROOT.glob("*/node_modules")]:
+        if nm.is_dir() and (old / nm.relative_to(ROOT)).parent.is_dir():
+            (old / nm.relative_to(ROOT)).symlink_to(nm)
+    return old
+
+
 # --- the commands -------------------------------------------------------------------------
 
 def cmd_open(cfg: dict, task_id: str, reason: str) -> str:
@@ -166,7 +181,7 @@ def cmd_open(cfg: dict, task_id: str, reason: str) -> str:
         raise Refused(f"work happens on a branch, not on {rules.main_branch(cfg)}", "git switch -c <short-name>")
     prefix, name = task_id.split("/")
     rec = {"id": task_id, "kind": {"bug": "fix", "nbc": NBC}.get(prefix, "feature"), "spec": None, "scenarios": [],
-           "started_at": git("rev-parse", "HEAD").strip(), "tests": {}, "steps": [], "waiting": None}
+           "started_at": rules.grouped(git("rev-parse", "HEAD").strip()), "tests": {}, "steps": [], "waiting": None}
     if rec["kind"] == "feature":
         rec["spec"], line = find_task(cfg, prefix, name)
         rec["scenarios"] = list(dict.fromkeys(f"{prefix}/{s}" for s in rules.SCENARIO.findall(line)))
@@ -223,7 +238,7 @@ def cmd_red(cfg: dict) -> str:
 def prove(rec: dict, cfg: dict, tests: dict[str, str], step: str, message: str) -> str:
     rec["tests"] = {f: rules.file_hash((ROOT / f).read_bytes()) for f in files_of(tests)}
     rules.add(rec, step, who(), failed=sorted(tests))
-    helpers = [f for f in touched(rec["started_at"]) if rules.is_test(f, cfg)]
+    helpers = [f for f in touched(rules.started(rec)) if rules.is_test(f, cfg)]
     seal_and_commit(rec, helpers, message)
     return f"{step.title()} recorded for {rec['id']}: {len(tests)} failing. Next: {NEXT[step]}."
 
@@ -253,17 +268,7 @@ def cmd_retest(cfg: dict) -> str:
         check_scenarios(rec, cfg, tests)
     ids = [i for i in tests if i.split("::", 1)[0] in changed]
     with tempfile.TemporaryDirectory() as tmp:
-        old = Path(tmp) / "old"  # plain files, not a worktree: never a second checkout
-        old.mkdir()
-        tar = subprocess.run(["git", "archive", rec["started_at"]], cwd=ROOT, capture_output=True, check=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(old)], input=tar, check=True)
-        for f in touched(rec["started_at"]):
-            if rules.is_test(f, cfg) and (ROOT / f).is_file():
-                (old / f).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(ROOT / f, old / f)
-        for nm in [ROOT / "node_modules", *ROOT.glob("*/node_modules")]:
-            if nm.is_dir() and (old / nm.relative_to(ROOT)).parent.is_dir():
-                (old / nm.relative_to(ROOT)).symlink_to(nm)
+        old = old_code(rules.started(rec), Path(tmp) / "old", cfg)
         all_fail(ids, run_twice(old, ids), "on the code from before the task")
     return prove(rec, cfg, tests, "retest", f"Retest for {rec['id']}: changed tests fail on the old code")
 
@@ -311,7 +316,7 @@ def cmd_green(cfg: dict) -> str:
     if failing := [f"{i} ({results[i]})" for i in tests if results[i] != "passed"]:
         raise Refused("not passing yet: " + ", ".join(failing), "keep building, then make task-green")
     need_committed(cfg, rec)
-    if cfg["paths"]["seen"] and any(rules.matches(f, cfg["paths"]["seen"]) for f in touched(rec["started_at"])):
+    if cfg["paths"]["seen"] and any(rules.matches(f, cfg["paths"]["seen"]) for f in touched(rules.started(rec))):
         looks = [s["details"]["screens"] for s in rec["steps"] if s["step"] == "seen"]
         if looks[-1:] != [screens(cfg)]:
             raise Refused("a screen changed and has not been seen working since", 'open it in the running app, then make task-seen NOTE="what you saw"')

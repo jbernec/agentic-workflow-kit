@@ -95,8 +95,9 @@ One task at a time, on a branch.
 
 ## 3. The outer loop: one pull request
 
-The kit does not install these GitHub checks yet (its version 0.3). Until
-they are here, {{APPROVER}} reads the pull request and the task's record.
+The kit has the first step, `python3 scripts/flow/proof.py origin/main`, for the
+project's own GitHub workflow to run. It does not install the rest yet (its
+version 0.3). Until then, {{APPROVER}} reads the pull request and the task's record.
 
 | Step | What happens |
 |---|---|

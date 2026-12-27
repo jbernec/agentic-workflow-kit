@@ -74,9 +74,19 @@ def record_path(task_id: str) -> Path:
     return ROOT / RECORDS / (task_id.replace("/", "-") + ".json")
 
 
+def grouped(digits: str) -> str:
+    """A hash in groups of five, so no run of digits in a record can look like an account number."""
+    return "-".join(digits[i:i + 5] for i in range(0, len(digits), 5))
+
+
+def started(record: dict) -> str:
+    """The commit a task started from."""
+    return record["started_at"].replace("-", "")
+
+
 def fingerprint(record: dict) -> str:
     body = {k: v for k, v in record.items() if k != "fingerprint"}
-    return "sha256:" + hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return "sha256:" + grouped(hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest())
 
 
 def unseal(text: str, where: str) -> dict:
@@ -121,7 +131,7 @@ def allowed(record: dict | None, path: str, since_proof: bool = False) -> bool:
 
 
 def file_hash(data: bytes) -> str:
-    return "sha256:" + hashlib.sha256(data).hexdigest()
+    return "sha256:" + grouped(hashlib.sha256(data).hexdigest())
 
 
 def proven(record: dict) -> set[str]:

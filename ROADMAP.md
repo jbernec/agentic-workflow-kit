@@ -3,26 +3,27 @@
 Each version is adopted by Wealth Frame first, then by the second project,
 and fixes flow back into the kit.
 
-## 0.1: the process and its documents (this version)
+## 0.1: the process and its documents (done)
 
-`adopt.py` and the templates. The process is written down and installed;
-following it is still up to the agents and the approver.
+`adopt.py` and the templates.
 
-## 0.2: the inner loop, enforced on the machine
+## 0.2: the inner loop, enforced on the machine (this version)
 
-Made settings-driven (one `kit.toml` per project: approver, repository, what
-counts as code, the test commands) and installed by `adopt.py`:
+The task tool, the Claude Code hooks and the git guards, set by `kit.toml`.
+Written from the source project's `task.py`, `build_rules.py`, `specs.py`
+and `hooks.py`, without its cloud guard, app runners and provider rules.
 
-| Part | Comes from (source project) |
-|---|---|
-| task tool: open, red, build, retest, green, the state file | `scripts/task.py`, `scripts/build_rules.py`, `build-rules.json` |
-| spec helpers: scenario IDs, analysis fingerprints | `scripts/specs.py`, `scripts/spec_report.py` |
-| edit, command, end-of-turn and session hooks | `scripts/hooks.py`, `.claude/settings.json` |
-| git commit guards and the secret scan | `.githooks/`, the `hooks-on` make target |
-| make targets | the `task-*`, `next`, `board-check` targets of the `Makefile` |
+Changed on the way, and worth carrying back to the source project:
 
-Left behind: the source project's cloud guard, its app runners and its
-provider rules.
+- An agent cannot allow its own changes. There, `BY=<approver>` was enough.
+- A spec's approval is read from main, not from the working copy.
+- Each test must fail by itself. There, a file that failed to load counted
+  every test in it as red, one that checks nothing included.
+- Green covers committed code only, and a finished task takes no more code.
+- The old code for a retest is unpacked, not checked out as a worktree.
+
+Not brought over: Jest, the `next` and `board-check` targets (with the board,
+in 0.3), and installing gitleaks.
 
 ## 0.3: the outer loop, enforced on GitHub
 

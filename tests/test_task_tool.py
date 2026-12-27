@@ -73,6 +73,17 @@ def test_red_refuses_a_test_file_that_is_only_broken(repo):
     refused(repo.task("red"), "syntax")
 
 
+def test_red_refuses_a_file_that_cannot_load_because_it_would_hide_a_weak_test(repo):
+    """Importing code that does not exist yet fails the whole file, the worthless test in it included."""
+    ok(repo.task("open", "002/T010"))
+    repo.write("tests/demo.test.mjs", TEST.replace("const demo = () => import('../src/demo.mjs')",
+                                                   "import * as code from '../src/demo.mjs'\nconst demo = () => code"))
+    refused(repo.task("red"), "could not load", "inside each test")
+    repo.git("clean", "-fdq", "tests")
+    repo.write("tests/test_demo.py", 'import nowhere\n\ndef test_a():\n    """002/US1-AS1 002/US1-AS2"""\n    assert True\n')
+    refused(repo.task("red"), "could not load")
+
+
 def test_red_refuses_a_file_that_ends_before_its_tests_run(repo):
     ok(repo.task("open", "002/T010"))
     repo.write("src/demo.mjs", CODE)
@@ -125,15 +136,12 @@ def test_only_a_person_outside_an_agent_session_can_allow(repo):
 def test_a_retest_needs_the_allowance_and_must_fail_on_the_old_code(repo):
     repo.red()
     repo.build()
-    more = "test('002/US1-AS1 more', () => { assert.ok(answer() > 0) })\n"
+    more = "test('002/US1-AS1 more', async () => { assert.ok((await demo()).answer() > 0) })\n"
     repo.write("tests/demo.test.mjs", TEST + more)
     refused(repo.task("retest"), "Sam")
     ok(repo.task("allow", "tests/demo.test.mjs", "--reason", "a missing case", agent=False))
     repo.write("tests/demo.test.mjs", TEST + "test('002/US1-AS1 more', () => { assert.ok(true) })\n")
-    # The old code has no module, so the whole file fails to load there: only the new code can tell.
-    repo.write("tests/weak.test.mjs", "import test from 'node:test'\ntest('002/US1-AS1 weak', () => {})\n")
-    refused(repo.task("retest"), "weak")
-    (repo.path / "tests/weak.test.mjs").unlink()
+    refused(repo.task("retest"), "more", "before the task")
     repo.write("tests/demo.test.mjs", TEST + more)
     ok(repo.task("retest"))
     assert repo.steps()[-1] == "retest"

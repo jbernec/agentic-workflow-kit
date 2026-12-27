@@ -27,20 +27,30 @@ This adds, without overwriting anything the project already has:
 | `AGENTS.md`, `CLAUDE.md` | the agent manual: file map, golden rules, working loop, how agents report |
 | `.specify/memory/constitution.md` | the project's principles; fill in the mission and stack |
 | `docs/how-we-build.md` | the cycle: spec first, red then green, the outer loop, approvals |
+| `kit.toml` | what counts as code, tests, protected files and screens; the commands green runs |
+| `scripts/flow/`, `.githooks/`, `.claude/settings.json` | the task tool and the guards |
+| `Makefile`, `flow.mk` | the `make task-*` commands |
 | `docs/work-tracking.md` | the board: Epic, Feature, Task, Bug; order by milestone and sequence |
 | `docs/product-definition.md`, `docs/design-decisions.md` | product truth and decisions, one home each |
 | `REVIEW.md` | what "broken" means, for the AI reviewers |
 | `.github/pull_request_template.md` | what every pull request says |
+
+Then set the paths and commands in `kit.toml`, and run `make hooks-on`. If the
+project already had a `Makefile`, add `include flow.mk` to it; if it had a
+`.claude/settings.json`, copy the hooks into it.
 
 Then install GitHub's Spec Kit in the project (`specify init`) for the
 `/speckit-*` commands.
 
 ## What is in this version, and what is next
 
-Version 0.1 is the process and its documents. The tools that enforce it
-(the task tool, the hooks, the GitHub red-green check, the merge gate and
-the board tooling) still live in the project they came from, tied to it;
-making them settings-driven is the plan in [ROADMAP.md](ROADMAP.md).
+Version 0.2 enforces the inner loop on the machine: the task tool, the Claude
+Code hooks and the git commit guards, set by one `kit.toml`. It runs tests
+written for pytest and for Node's built-in runner. It needs Python 3.11,
+git, make and gitleaks.
+
+The GitHub half (the red-green check, the reviews, the merge gate and the
+board tooling) still lives in the project it came from: [ROADMAP.md](ROADMAP.md).
 
 ## Tests
 

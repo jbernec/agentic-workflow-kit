@@ -40,10 +40,10 @@ secret_scan = false
 """
 TEST = """import test from 'node:test'
 import assert from 'node:assert'
-import { answer } from '../src/demo.mjs'
+const demo = () => import('../src/demo.mjs')
 
-test('002/US1-AS1 the answer is 42', () => { assert.equal(answer(), 42) })
-test('002/US1-AS2 the answer is a number', () => { assert.equal(typeof answer(), 'number') })
+test('002/US1-AS1 the answer is 42', async () => { assert.equal((await demo()).answer(), 42) })
+test('002/US1-AS2 the answer is a number', async () => { assert.equal(typeof (await demo()).answer(), 'number') })
 """
 CODE = "export const answer = () => 42\n"
 

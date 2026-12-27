@@ -1,0 +1,3 @@
+#!/bin/sh
+# docs/how-we-build.md. Switched on by make hooks-on. If Python or the guard fails, the commit is refused.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/flow/hooks.py" pre-commit "$@"

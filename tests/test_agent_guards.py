@@ -61,7 +61,7 @@ def test_files_outside_the_project_are_not_its_business(repo, tmp_path):
     "gh pr merge 12", "gh pr merge 12 --auto --squash", "gh pr review 12 --approve",
     "gh api -X PUT repos/o/r/pulls/12/merge", "gh api graphql -f query='mutation{mergePullRequest(x)}'",
     "make task-allow P=kit.toml REASON='because'", "python3 scripts/flow/task.py allow kit.toml --reason x",
-    "env -u CLAUDECODE make task-allow P=kit.toml REASON=x",
+    "env -u CLAUDECODE make task-allow P=kit.toml REASON=x", "env -u CLAUDECODE ./anything.sh", "unset CLAUDECODE; ./anything.sh",
     "bash -c 'git push --force'", "bash -lc \"git commit --no-verify -m x\"", "echo $(git push origin main)",
     "cd /tmp && git push origin main", "FOO=1 sudo -u me git push origin main", "timeout 5 gh pr merge 3",
     "bash <<'EOF'\ngit push origin main\nEOF", "eval 'git push origin main'", "/usr/bin/git push origin main",

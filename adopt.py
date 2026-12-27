@@ -6,7 +6,7 @@
 
 Copies every file under templates/ into the project and fills its settings.
 A file the project already has is kept and reported, never overwritten.
-Standard library only; Python 3.10 or later.
+Standard library only; Python 3.11 or later.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--repo must look like owner/name")
     values = settings(args)
 
-    files = sorted(f for f in TEMPLATES.rglob("*") if f.is_file())
+    files = sorted(f for f in TEMPLATES.rglob("*") if f.is_file() and "__pycache__" not in f.parts)
     planned = [(f.relative_to(TEMPLATES), fill(f.read_text(), values, f.relative_to(TEMPLATES))) for f in files]
     added, kept = [], []
     for rel, text in planned:
@@ -60,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text)
+        dest.chmod((TEMPLATES / rel).stat().st_mode & 0o777)
         added.append(rel)
 
     for rel in added:

@@ -20,7 +20,7 @@ that is not on this map is either added here or deleted.
 | 1 | `.specify/memory/constitution.md` | mission, principles, stack, governance; wins any conflict | a principle changes: {{APPROVER}} approves the pull request |
 | 2 | `docs/product-definition.md` | what {{PROJECT}} is and every product decision, dated, with who made it | a product decision |
 | 3 | `specs/NNN-name/` | the feature you are on: spec, plan, contracts, tasks | its behaviour changes (spec first) |
-| 4 | `docs/how-we-build.md` | the development cycle and how each step is enforced | the method changes |
+| 4 | `docs/how-we-build.md`, `kit.toml` | the development cycle and how each step is enforced; its settings | the method changes |
 | 5 | `docs/work-tracking.md` | how work is tracked on the board | the method changes |
 | 6 | `docs/design-decisions.md` | why: decisions (ADRs), append-only | a design choice is made or reversed |
 | 7 | `REVIEW.md` | what "broken" means here, for the AI reviewers | a new kind of breakage is found |
@@ -30,29 +30,23 @@ that is not on this map is either added here or deleted.
 ## 2. Session start
 
 ```bash
-git worktree list && git status   # someone else in the main folder? use a worktree (section 3)
-make next                         # what to work on: earliest milestone, lowest sequence, unblocked
-make board-check                  # board method and stray worktrees; fix what it lists
+git status          # someone else's work in progress? ask before touching it
+make task-status    # the open task and its next step
+make hooks-on       # once per checkout: the commit guards
 ```
 
-## 3. Parallel sessions: one worktree each
+## 3. One checkout or several
 
-The main folder belongs to whoever is already in it: never switch its
-branch, stash or reset there.
-
-```bash
-git fetch origin
-git worktree add -b agents/<short-name> ../{{REPO_NAME}}-wt/<short-name> origin/main
-# ... work, push, open the pull request, turn on auto-merge ...
-git worktree remove ../{{REPO_NAME}}-wt/<short-name>   # as soon as it merges
-git branch -D agents/<short-name>
-```
+`kit.toml` says (`worktrees`). When it is false, all work happens in this
+folder, one task at a time, on a branch: a second checkout can serve old code
+over live data. When it is true, parallel sessions each take a worktree and
+remove it as soon as its pull request merges.
 
 ## 4. Golden rules (non-negotiable)
 
 - **No secrets in code.** Credentials come from the environment or a vault.
-- **Agents act as their own GitHub app**, never as {{APPROVER}}; they never
-  approve, label or merge by hand.
+- **Agents never act as {{APPROVER}}**: they never approve, merge, push to main
+  or run `make task-allow`.
 - **No personal data in logs.**
 - **Strict types**; no untyped escape hatches in money, identity or data code.
 - **No SQL built from strings.**
@@ -73,12 +67,13 @@ dependency bump) skip the spec.
 1. **Plan**: restate the task; find the smallest change inside its stated
    scope.
 2. **Prove it broken first**: `make task-open`, write the tests,
-   `make task-red`. Never fake a red.
+   `make task-red`. Import new code inside each test, so each fails by
+   itself. Never fake a red.
 3. **Implement** the minimal change, reusing existing patterns; every code
    commit names its task (`Task: 003/T015`).
-4. **Validate**: `make task-green` (task tests, the whole suite, lint, and
-   for app code the app seen working).
-5. **Pull request**: `Closes #n`; how it was tested end to end; how to undo
+4. **Validate**: `make task-seen` if a screen changed, then
+   `make task-green` (task tests, the whole suite, lint).
+5. **Pull request**: how it was tested end to end; how to undo
    it. The file that owns the behaviour changes with it.
 6. **Compound**: a mistake that could recur becomes a check if a machine can
    catch it, otherwise a rule in the file that owns it.
@@ -98,7 +93,7 @@ dependency bump) skip the spec.
 - Red before green on the task's record, and GitHub's proof agrees.
 - Every review finding answered; every required check green.
 - No secret added; docs updated where behaviour changed.
-- The issue closed by the merge; the worktree and branch removed.
+- The branch removed after the merge.
 
 ## 9. Answering {{APPROVER}}
 

@@ -1,0 +1,19 @@
+# The process's settings for this project (docs/how-we-build.md). Protected: only the approver may allow a change.
+
+[project]
+name = "{{PROJECT}}"
+approver = "{{APPROVER}}"
+main = "origin/main"          # approval is read from here: a spec counts once it is merged
+worktrees = false             # true lets agents make a second checkout
+
+# A path ending in / is a folder; * matches anything; otherwise it is one file.
+[paths]
+code = ["src/", "scripts/"]
+tests = ["tests/"]
+protected = ["kit.toml", "scripts/flow/", ".githooks/", ".claude/settings.json", "AGENTS.md", "CLAUDE.md", ".specify/memory/"]
+seen = []                     # screens: changed ones must be looked at in the running app
+
+[commands]
+green = []                    # the whole suite and lint; green is refused while this is empty
+commit = []                   # the project's own checks before every commit
+secret_scan = true            # needs gitleaks on PATH

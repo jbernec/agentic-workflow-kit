@@ -19,7 +19,7 @@ def adopt(target: Path, *extra: str) -> subprocess.CompletedProcess:
 
 
 def templates() -> list[Path]:
-    return sorted(p.relative_to(TEMPLATES) for p in TEMPLATES.rglob("*") if p.is_file())
+    return sorted(p.relative_to(TEMPLATES) for p in TEMPLATES.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
 
 
 def test_every_template_lands_with_every_setting_filled(tmp_path):
@@ -57,9 +57,18 @@ def test_every_template_doc_is_on_the_file_map():
 
 
 def test_nothing_the_kit_ships_names_ifetch_or_uses_em_dashes():
-    for p in [*TEMPLATES.rglob("*"), KIT / "README.md", KIT / "ROADMAP.md"]:
+    for p in [*(q for q in TEMPLATES.rglob("*") if "__pycache__" not in q.parts), KIT / "README.md", KIT / "ROADMAP.md"]:
         if p.is_file():
             text = p.read_text()
             assert "\u2014" not in text, f"{p.relative_to(KIT)} has an em dash"
             if p.parent.is_relative_to(TEMPLATES):
                 assert "ifetch" not in text.lower(), f"{p.relative_to(KIT)} names ifetch"
+
+
+def test_the_tools_arrive_ready_to_run(tmp_path):
+    """0.2: the hooks keep their run bit, kit.toml carries the settings, and nothing compiled is copied."""
+    assert adopt(tmp_path).returncode == 0
+    for hook in ("pre-commit", "commit-msg"):
+        assert (tmp_path / ".githooks" / hook).stat().st_mode & 0o111, f"{hook} cannot run"
+    assert 'approver = "Charles"' in (tmp_path / "kit.toml").read_text()
+    assert (tmp_path / "scripts/flow/task.py").exists() and not list(tmp_path.rglob("__pycache__"))
